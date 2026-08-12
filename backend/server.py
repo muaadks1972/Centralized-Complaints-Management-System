@@ -579,6 +579,62 @@ async def get_complaint(complaint_id: str, user: dict = Depends(get_current_user
     return serialize(doc)
 
 
+class ComplaintProcessReq(BaseModel):
+    status: Optional[str] = None
+    response: Optional[str] = None
+    note: Optional[str] = None
+
+
+MANAGER_STATUSES = {"in_progress", "closed", "rejected"}
+MINISTER_STATUSES = {"in_progress", "under_investigation", "closed", "rejected"}
+
+
+@api_router.put("/complaints/{complaint_id}/process")
+async def process_complaint(complaint_id: str, payload: ComplaintProcessReq, user: dict = Depends(get_current_user)):
+    doc = await db.complaints.find_one({"_id": ObjectId(complaint_id)})
+    if not doc:
+        raise HTTPException(status_code=404, detail="الشكوى غير موجودة")
+    role = user.get("role")
+
+    if role == "admin":
+        allowed = MINISTER_STATUSES
+    elif role == "minister_office":
+        allowed = MINISTER_STATUSES
+    elif role == "formation_manager":
+        if doc.get("is_confidential") or doc.get("formation_id") != user.get("formation_id"):
+            raise HTTPException(status_code=403, detail="غير مصرح بمعالجة هذه الشكوى")
+        allowed = MANAGER_STATUSES
+    else:
+        raise HTTPException(status_code=403, detail="غير مصرح")
+
+    if doc.get("status") in ("closed", "rejected"):
+        raise HTTPException(status_code=400, detail="الشكوى مغلقة ولا يمكن تعديلها")
+
+    if payload.status and payload.status not in allowed:
+        raise HTTPException(status_code=400, detail="حالة غير مسموحة لهذا الدور")
+
+    updates = {"updated_at": now_utc()}
+    if payload.response is not None:
+        updates["response"] = payload.response.strip()
+    if payload.status:
+        updates["status"] = payload.status
+
+    entry = {
+        "by": str(user["_id"]),
+        "by_name": user["name"],
+        "role": role,
+        "status": payload.status,
+        "note": (payload.note or "").strip() or None,
+        "response": (payload.response or "").strip() or None,
+        "at": now_utc().isoformat(),
+    }
+    await db.complaints.update_one(
+        {"_id": ObjectId(complaint_id)},
+        {"$set": updates, "$push": {"actions": entry}},
+    )
+    return serialize(await db.complaints.find_one({"_id": ObjectId(complaint_id)}))
+
+
 # ---------------------------------------------------------------------------
 # Startup: seed admin + default complaint types
 # ---------------------------------------------------------------------------

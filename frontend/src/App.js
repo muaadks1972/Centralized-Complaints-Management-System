@@ -12,6 +12,10 @@ import AdminComplaints from "@/pages/AdminComplaints";
 import EmployeeLayout from "@/pages/EmployeeLayout";
 import SubmitComplaint from "@/pages/SubmitComplaint";
 import MyComplaints from "@/pages/MyComplaints";
+import ManagerLayout from "@/pages/ManagerLayout";
+import ManagerDashboard from "@/pages/ManagerDashboard";
+import MinisterLayout from "@/pages/MinisterLayout";
+import MinisterDashboard from "@/pages/MinisterDashboard";
 
 function Loader() {
   return (
@@ -24,13 +28,13 @@ function Loader() {
 function AppRoutes() {
   const { user, loading } = useAuth();
   if (loading || user === null) return <Loader />;
-  const isAdmin = user && user.role === "admin";
+  const role = user && user.role;
 
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
 
-      {user && isAdmin && (
+      {role === "admin" && (
         <Route path="/" element={<AdminLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="formations" element={<Formations />} />
@@ -40,7 +44,19 @@ function AppRoutes() {
         </Route>
       )}
 
-      {user && !isAdmin && (
+      {role === "formation_manager" && (
+        <Route path="/" element={<ManagerLayout />}>
+          <Route index element={<ManagerDashboard />} />
+        </Route>
+      )}
+
+      {role === "minister_office" && (
+        <Route path="/" element={<MinisterLayout />}>
+          <Route index element={<MinisterDashboard />} />
+        </Route>
+      )}
+
+      {(role === "employee" || role === "citizen") && (
         <Route path="/" element={<EmployeeLayout />}>
           <Route index element={<SubmitComplaint />} />
           <Route path="my-complaints" element={<MyComplaints />} />

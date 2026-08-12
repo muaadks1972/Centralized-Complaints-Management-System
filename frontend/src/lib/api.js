@@ -42,6 +42,7 @@ export const ROLE_BADGES = {
 export const STATUS_LABELS = {
   new: "جديدة",
   in_progress: "قيد المعالجة",
+  under_investigation: "قيد التحقيق",
   transferred: "محوّلة",
   closed: "مغلقة",
   rejected: "مرفوضة",
@@ -50,6 +51,7 @@ export const STATUS_LABELS = {
 export const STATUS_BADGES = {
   new: "bg-blue-100 text-blue-800 border-blue-200",
   in_progress: "bg-amber-100 text-amber-800 border-amber-200",
+  under_investigation: "bg-orange-100 text-orange-800 border-orange-200",
   transferred: "bg-purple-100 text-purple-800 border-purple-200",
   closed: "bg-emerald-100 text-emerald-800 border-emerald-200",
   rejected: "bg-red-100 text-red-800 border-red-200",
