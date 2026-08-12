@@ -14,9 +14,11 @@ import SubmitComplaint from "@/pages/SubmitComplaint";
 import MyComplaints from "@/pages/MyComplaints";
 import ManagerLayout from "@/pages/ManagerLayout";
 import ManagerDashboard from "@/pages/ManagerDashboard";
+import ManagerPerformance from "@/pages/ManagerPerformance";
 import MinisterLayout from "@/pages/MinisterLayout";
 import MinisterDashboard from "@/pages/MinisterDashboard";
 import MinisterReports from "@/pages/MinisterReports";
+import MinisterPerformance from "@/pages/MinisterPerformance";
 
 function Loader() {
   return (
@@ -48,12 +50,14 @@ function AppRoutes() {
       {role === "formation_manager" && (
         <Route path="/" element={<ManagerLayout />}>
           <Route index element={<ManagerDashboard />} />
+          <Route path="performance" element={<ManagerPerformance />} />
         </Route>
       )}
 
       {role === "minister_office" && (
         <Route path="/" element={<MinisterLayout />}>
           <Route index element={<MinisterDashboard />} />
+          <Route path="performance" element={<MinisterPerformance />} />
           <Route path="reports" element={<MinisterReports />} />
         </Route>
       )}

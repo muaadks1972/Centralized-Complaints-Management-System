@@ -1,0 +1,41 @@
+{
+  "summary": "Phase 5 (Closure notifications + Manager/Minister performance dashboards) verified end-to-end. Backend pytest 11/11 passed (closure->employee notification, unread-count increments, mark-all-read resets to 0, complaint detail returns response+actions, my-performance RBAC & math, formation-performance RBAC & structure, notifications require auth). Frontend Playwright verified manager performance page (4 KPI cards, mgr-chart-type, mgr-chart-status), minister performance page (4 overall-kpi cards, perf-chart, performance-table with per-formation rows), employee bell shows unread badge=1, panel opens with closure notification text 'تم إغلاق شكواك ... النتيجة: تمت المعالجة', mark-all-read collapses badge, and complaint detail modal shows complaint-response and detail-timeline plus archived note.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/reports/my-performance & /api/reports/overview", "issue": "avg_resolution_hours often 0.0 because updated_at≈created_at for freshly-processed complaints in same call; consider setting a dedicated closed_at at status transition to close and averaging over that (already flagged in iteration_4)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "NotificationsBell", "issue": "Playwright normal click on [data-testid=notifications-bell] was intercepted (likely by the login success toast overlay lingering ~2-3s over the topbar area). Required JS .click() to open the panel. User impact is minor (real users just wait ~2s for the toast), but consider making the toast non-blocking (pointer-events:none) or repositioning it away from the bell.", "selector": "[data-testid=notifications-bell]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_notifications_phase5.py",
+    "/app/test_reports/pytest/phase5_results.xml"
+  ],
+  "action_items": [
+    "Optional: make the top-right login success toast use pointer-events:none (or shorter duration) so it doesn't briefly intercept clicks on the notifications bell.",
+    "Optional (carry-over from phase 4): track closed_at on status->closed so avg_resolution_hours is meaningful."
+  ],
+  "critical_code_review_comments": [
+    "server.py process endpoint correctly triggers create_notification only on close/reject and only when doc.created_by exists.",
+    "compute_kpis is DRY-shared between /reports/my-performance and /reports/formation-performance - good.",
+    "RBAC enforced: my-performance rejects employee/citizen; formation-performance rejects employee/manager; notifications endpoints scoped by user_id via ObjectId(user._id) - correct.",
+    "NotificationsBell has 20s polling on unread-count and outside-click close handler; solid UX.",
+    "ComplaintDetail shows response block only when present and archived note only when status==closed - clean conditional rendering with data-testids."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_notifications_phase5.py (new)"
+  ],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100% (all target testids verified: notifications-bell, notifications-badge, notifications-panel, mark-all-read, manager-performance, kpi-*, mgr-chart-type, mgr-chart-status, minister-performance, overall-kpi-*, perf-chart, performance-table, perf-row-*, complaint-response, detail-timeline)"},
+  "test_credentials": "Used /app/memory/test_credentials.md (admin, employee, manager mgr2, minister).",
+  "seed_data_creation": "Created 2 ephemeral TEST_ complaints (CMP-2026-0019 and 0020) via emp1 -> manager formation, closed by mgr2 with response text to generate notifications and validate archived detail view.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Phase 5 fully passing. New tests at /app/backend/tests/test_notifications_phase5.py. When automating the notifications bell via Playwright, wait ~3s after login for the top-right success toast to auto-dismiss, or use page.evaluate() JS click. My-Complaints uses data-testid='complaint-card-{id}' (not 'view-complaint-*').",
+  "rca of the issue": "Notifications bell click interception: after login, an animated 'تم تسجيل الدخول بنجاح' toast is rendered top-right and overlaps the notifications bell. Playwright's actionability check (or hit-test even with force=True in some cases) treats the toast as intercepting. Waiting >=3s for the toast to auto-dismiss or clicking via document.querySelector().click() resolves it. Not a real-user bug; real users simply wait a moment. Optional fix: set pointer-events:none on the toast container or move toast away from topbar area."
+}

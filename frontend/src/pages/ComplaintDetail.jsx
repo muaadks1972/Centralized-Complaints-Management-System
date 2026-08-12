@@ -3,7 +3,7 @@ import api, { formatApiError, STATUS_LABELS, STATUS_BADGES, TYPE_BADGES } from "
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
-import { Loader2, Lock, FileText, Image as ImageIcon, Download, Building2, User, Calendar } from "lucide-react";
+import { Loader2, Lock, FileText, Image as ImageIcon, Download, Building2, User, Calendar, MessageSquareReply, History, CheckCircle2 } from "lucide-react";
 
 export default function ComplaintDetail({ id, onClose }) {
   const [c, setC] = useState(null);
@@ -52,6 +52,38 @@ export default function ComplaintDetail({ id, onClose }) {
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500 mb-1.5">تفاصيل الشكوى</p>
               <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 border border-slate-200 rounded-lg p-4 whitespace-pre-wrap">{c.details}</p>
             </div>
+
+            {c.response && (
+              <div data-testid="complaint-response">
+                <p className="text-xs font-medium uppercase tracking-wider text-slate-500 mb-1.5 flex items-center gap-1.5"><MessageSquareReply className="w-3.5 h-3.5 text-emerald-500" /> رد الجهة / النتيجة</p>
+                <p className="text-sm text-emerald-900 leading-relaxed bg-emerald-50 border border-emerald-200 rounded-lg p-4 whitespace-pre-wrap">{c.response}</p>
+              </div>
+            )}
+
+            {(c.status === "closed" || c.status === "rejected") && (
+              <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-sm text-slate-600 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" /> تمت معالجة هذه الشكوى وحفظها في الأرشيف.
+              </div>
+            )}
+
+            {c.actions?.length > 0 && (
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5"><History className="w-3.5 h-3.5" /> سجل الإجراءات</p>
+                <div className="space-y-2" data-testid="detail-timeline">
+                  {c.actions.map((a, i) => (
+                    <div key={i} className="border-r-2 border-amber-300 pr-3 py-1">
+                      <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
+                        <span className="font-semibold text-slate-700">{a.by_name}</span>
+                        {a.status && <span className={`px-2 py-0.5 rounded-full border ${STATUS_BADGES[a.status] || ""}`}>{STATUS_LABELS[a.status] || a.status}</span>}
+                        <span>{new Date(a.at).toLocaleString("ar-EG")}</span>
+                      </div>
+                      {a.response && <p className="text-sm text-slate-700 mt-1">الرد: {a.response}</p>}
+                      {a.note && <p className="text-xs text-slate-500 mt-0.5">{a.note}</p>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {c.attachments?.length > 0 && (
               <div>

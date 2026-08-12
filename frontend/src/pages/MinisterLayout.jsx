@@ -1,10 +1,11 @@
 import { Outlet, NavLink } from "react-router-dom";
 import PortalTopbar from "@/components/PortalTopbar";
-import { Inbox, BarChart3 } from "lucide-react";
+import { Inbox, BarChart3, Building2 } from "lucide-react";
 
 export default function MinisterLayout() {
   const navItems = [
     { to: "/", label: "الشكاوى", icon: Inbox, testid: "nav-minister-complaints", end: true },
+    { to: "/performance", label: "أداء التشكيلات", icon: Building2, testid: "nav-minister-performance" },
     { to: "/reports", label: "التقارير الدورية", icon: BarChart3, testid: "nav-minister-reports" },
   ];
   return (

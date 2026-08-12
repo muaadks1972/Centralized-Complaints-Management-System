@@ -632,7 +632,19 @@ async def process_complaint(complaint_id: str, payload: ComplaintProcessReq, use
         {"_id": ObjectId(complaint_id)},
         {"$set": updates, "$push": {"actions": entry}},
     )
-    return serialize(await db.complaints.find_one({"_id": ObjectId(complaint_id)}))
+    updated = await db.complaints.find_one({"_id": ObjectId(complaint_id)})
+
+    new_status = updates.get("status")
+    if new_status in ("closed", "rejected") and doc.get("created_by"):
+        result_text = updates.get("response") or doc.get("response") or ""
+        status_ar = "مغلقة" if new_status == "closed" else "مرفوضة"
+        title = "تم إغلاق شكواك" if new_status == "closed" else "تم البت في شكواك"
+        message = f"شكواك رقم {doc.get('complaint_number')} أصبحت {status_ar}."
+        if result_text:
+            message += f" النتيجة: {result_text}"
+        await create_notification(doc["created_by"], updated, title, message)
+
+    return serialize(updated)
 
 
 # ---------------------------------------------------------------------------
@@ -686,6 +698,119 @@ async def reports_overview(user: dict = Depends(get_current_user)):
         "by_formation": sorted([{"name": k, "count": v} for k, v in by_formation.items()], key=lambda x: -x["count"])[:8],
         "generated_at": now_utc().isoformat(),
     }
+
+
+def compute_kpis(complaints: list) -> dict:
+    total = len(complaints)
+    closed_statuses = {"closed", "rejected"}
+    by_status: dict = {}
+    by_type: dict = {}
+    res_seconds: list = []
+    resolved = 0
+    for c in complaints:
+        st = c.get("status", "new")
+        by_status[st] = by_status.get(st, 0) + 1
+        tn = c.get("type_name", "غير محدد")
+        by_type[tn] = by_type.get(tn, 0) + 1
+        if st in closed_statuses:
+            resolved += 1
+            if c.get("updated_at") and c.get("created_at"):
+                try:
+                    d = (c["updated_at"] - c["created_at"]).total_seconds()
+                    if d >= 0:
+                        res_seconds.append(d)
+                except Exception:
+                    pass
+    resolution_rate = round((resolved / total) * 100, 1) if total else 0
+    avg_hours = round((sum(res_seconds) / len(res_seconds)) / 3600, 1) if res_seconds else 0
+    return {
+        "total": total,
+        "resolved": resolved,
+        "open": total - resolved,
+        "resolution_rate": resolution_rate,
+        "avg_resolution_hours": avg_hours,
+        "by_status": [{"key": k, "count": v} for k, v in by_status.items()],
+        "by_type": sorted([{"name": k, "count": v} for k, v in by_type.items()], key=lambda x: -x["count"]),
+    }
+
+
+@api_router.get("/reports/my-performance")
+async def my_performance(user: dict = Depends(get_current_user)):
+    role = user.get("role")
+    if role == "formation_manager":
+        fid = user.get("formation_id")
+        if not fid:
+            raise HTTPException(status_code=400, detail="لا يوجد تشكيل مرتبط بحسابك")
+        complaints = await db.complaints.find({"formation_id": fid, "is_confidential": False}).to_list(5000)
+        f = await db.formations.find_one({"_id": ObjectId(fid)})
+        fname = f["name"] if f else "تشكيلي"
+    elif role in ("admin", "minister_office"):
+        complaints = await db.complaints.find().to_list(5000)
+        fname = "جميع التشكيلات"
+    else:
+        raise HTTPException(status_code=403, detail="غير مصرح")
+    return {"formation_name": fname, **compute_kpis(complaints)}
+
+
+@api_router.get("/reports/formation-performance")
+async def formation_performance(user: dict = Depends(get_current_user)):
+    if user.get("role") not in ("admin", "minister_office"):
+        raise HTTPException(status_code=403, detail="غير مصرح")
+    formations = await db.formations.find().to_list(1000)
+    all_c = await db.complaints.find().to_list(5000)
+    result = []
+    for f in formations:
+        fid = str(f["_id"])
+        fc = [c for c in all_c if c.get("formation_id") == fid]
+        k = compute_kpis(fc)
+        result.append({
+            "id": fid, "name": f["name"], "code": f.get("code"),
+            "total": k["total"], "resolved": k["resolved"], "open": k["open"],
+            "resolution_rate": k["resolution_rate"], "avg_resolution_hours": k["avg_resolution_hours"],
+        })
+    result.sort(key=lambda x: -x["total"])
+    return {"overall": compute_kpis(all_c), "formations": result}
+
+
+# ---------------------------------------------------------------------------
+# Notifications (Phase 5)
+# ---------------------------------------------------------------------------
+async def create_notification(user_id: str, complaint: dict, title: str, message: str):
+    if not user_id:
+        return
+    await db.notifications.insert_one({
+        "user_id": user_id,
+        "complaint_id": str(complaint["_id"]),
+        "complaint_number": complaint.get("complaint_number"),
+        "title": title,
+        "message": message,
+        "is_read": False,
+        "created_at": now_utc(),
+    })
+
+
+@api_router.get("/notifications")
+async def list_notifications(user: dict = Depends(get_current_user)):
+    docs = await db.notifications.find({"user_id": str(user["_id"])}).sort("created_at", -1).to_list(100)
+    return [serialize(d) for d in docs]
+
+
+@api_router.get("/notifications/unread-count")
+async def unread_count(user: dict = Depends(get_current_user)):
+    n = await db.notifications.count_documents({"user_id": str(user["_id"]), "is_read": False})
+    return {"count": n}
+
+
+@api_router.put("/notifications/read-all")
+async def mark_all_read(user: dict = Depends(get_current_user)):
+    await db.notifications.update_many({"user_id": str(user["_id"]), "is_read": False}, {"$set": {"is_read": True}})
+    return {"success": True}
+
+
+@api_router.put("/notifications/{nid}/read")
+async def mark_read(nid: str, user: dict = Depends(get_current_user)):
+    await db.notifications.update_one({"_id": ObjectId(nid), "user_id": str(user["_id"])}, {"$set": {"is_read": True}})
+    return {"success": True}
 
 
 # ---------------------------------------------------------------------------

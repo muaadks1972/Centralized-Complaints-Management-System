@@ -3,6 +3,7 @@ import { useAuth } from "@/context/AuthContext";
 import { ROLE_LABELS } from "@/lib/api";
 import { FilePlus2, ClipboardList, ShieldCheck, LogOut } from "lucide-react";
 import { toast } from "sonner";
+import NotificationsBell from "@/components/NotificationsBell";
 
 export default function EmployeeLayout() {
   const { user, logout } = useAuth();
@@ -33,6 +34,7 @@ export default function EmployeeLayout() {
           </div>
         </div>
         <div className="flex items-center gap-4">
+          <NotificationsBell />
           <div className="text-right leading-tight hidden sm:block">
             <p className="text-sm font-semibold">{user?.name}</p>
             <p className="text-[11px] text-amber-400">{ROLE_LABELS[user?.role] || user?.role}</p>
