@@ -1,0 +1,171 @@
+{
+  "project_title": "نظام الشكاوي المركزي - وزارة النقل العراقية (Phase 1: Admin System Setup)",
+  "app_type": "dashboard",
+  "language": "ar",
+  "direction": "rtl",
+  "archetype": "Government Authority & Tactical Precision (Swiss/Official)",
+  "color_palette": {
+    "theme_mode": "light",
+    "primary": "#0D2238",
+    "primary_hover": "#17375B",
+    "primary_foreground": "#FFFFFF",
+    "secondary": "#1E293B",
+    "accent_gold": "#D97706",
+    "accent_gold_light": "#FEF3C7",
+    "accent_teal": "#0284C7",
+    "background": "#F8FAFC",
+    "surface_card": "#FFFFFF",
+    "surface_card_border": "#E2E8F0",
+    "text_main": "#0F172A",
+    "text_muted": "#64748B",
+    "status_colors": {
+      "administrative": {
+        "bg": "bg-blue-50",
+        "text": "text-blue-800",
+        "border": "border-blue-200",
+        "label": "إدارية"
+      },
+      "injustice": {
+        "bg": "bg-amber-50",
+        "text": "text-amber-800",
+        "border": "border-amber-200",
+        "label": "ظلم"
+      },
+      "corruption": {
+        "bg": "bg-red-50",
+        "text": "text-red-800",
+        "border": "border-red-200",
+        "label": "فساد"
+      },
+      "services": {
+        "bg": "bg-emerald-50",
+        "text": "text-emerald-800",
+        "border": "border-emerald-200",
+        "label": "خدمات"
+      },
+      "other": {
+        "bg": "bg-purple-50",
+        "text": "text-purple-800",
+        "border": "border-purple-200",
+        "label": "أخرى"
+      }
+    },
+    "role_badges": {
+      "employee": {
+        "bg": "bg-sky-100",
+        "text": "text-sky-800",
+        "border": "border-sky-300",
+        "label": "موظف"
+      },
+      "formation_manager": {
+        "bg": "bg-indigo-100",
+        "text": "text-indigo-800",
+        "border": "border-indigo-300",
+        "label": "مدير تشكيل"
+      },
+      "minister_office": {
+        "bg": "bg-amber-100",
+        "text": "text-amber-900",
+        "border": "border-amber-400",
+        "label": "مكتب الوزير"
+      },
+      "admin": {
+        "bg": "bg-slate-900",
+        "text": "text-slate-100",
+        "border": "border-slate-700",
+        "label": "مدير النظام (Admin)"
+      }
+    }
+  },
+  "typography": {
+    "primary_font_family": "'Cairo', 'Tajawal', 'Alexandria', system-ui, sans-serif",
+    "google_fonts_url": "https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap",
+    "headings": {
+      "h1": "text-3xl font-bold tracking-tight text-slate-900",
+      "h2": "text-2xl font-bold text-slate-900",
+      "h3": "text-xl font-semibold text-slate-800",
+      "h4": "text-lg font-semibold text-slate-800"
+    },
+    "body": "text-sm text-slate-600 leading-relaxed",
+    "label": "text-xs font-medium uppercase tracking-wider text-slate-500"
+  },
+  "layout_and_rtl_rules": {
+    "direction": "rtl",
+    "container": "min-h-screen bg-slate-50 text-slate-900 font-cairo dir-rtl",
+    "sidebar": "w-64 bg-slate-900 text-white flex flex-col border-l border-slate-800 shadow-xl",
+    "header": "h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-40 shadow-sm",
+    "main_content": "p-6 lg:p-8 space-y-6 max-w-7xl mx-auto",
+    "spacing_scale": "p-4, p-6, p-8, gap-4, gap-6, space-y-6",
+    "border_radius": "rounded-lg"
+  },
+  "key_views_and_features": {
+    "login": {
+      "title": "تسجيل دخول مدير النظام",
+      "subtitle": "جمهورية العراق - وزارة النقل - نظام الشكاوي المركزي",
+      "components": ["Official Header Crest", "RTL Form with Username/Password", "Security Badge", "Phase 1 Setup Indicator"]
+    },
+    "dashboard_overview": {
+      "title": "لوحة التحكم وإعدادات النظام",
+      "stats_cards": [
+        {"title": "إجمالي التشكيلات", "metric": "14 تشكيل", "description": "تتضمن الشركات العامة والمديريات"},
+        {"title": "أنواع الشكاوى المعتمدة", "metric": "5 أنواع رئيسية", "description": "إدارية، ظلم، فساد، خدمات، أخرى"},
+        {"title": "المستخدمين والمسؤولين", "metric": "128 مستخدم", "description": "مدراء تشكيلات، موظفين، ومكتب الوزير"},
+        {"title": "حالة جاهزية النظام", "metric": "جاهز بنسبة 100%", "description": "المرحلة الأولى: إعداد البيانات الأساسية"}
+      ]
+    },
+    "formations_management": {
+      "title": "إدارة التشكيلات والمديريات (التشكيلات)",
+      "description": "إنشاء وتعديل التشكيلات التابعة لوزارة النقل وتعيين المدراء المسؤولين لكل تشكيل.",
+      "sample_data": [
+        {"name": "الشركة العامة لسكك الحديد العراقية", "code": "TRR-01", "manager": "أحمد عبد الحسين", "email": "railways@motrans.gov.iq", "complaints_count": 42},
+        {"name": "الشركة العامة لموانئ العراق", "code": "IP-02", "manager": "د. حيدر البصري", "email": "ports@motrans.gov.iq", "complaints_count": 89},
+        {"name": "الشركة العامة للخطوط الجوية العراقية", "code": "IA-03", "manager": "الكابتن علي الموسوي", "email": "ia@motrans.gov.iq", "complaints_count": 64},
+        {"name": "الشركة العامة للنقل البري", "code": "LTT-04", "manager": "عمر جاسم العبيدي", "email": "land@motrans.gov.iq", "complaints_count": 31},
+        {"name": "سلطة الطيران المدني العراقي", "code": "ICAA-05", "manager": "مهندس خالد العامري", "email": "civilaviation@motrans.gov.iq", "complaints_count": 18}
+      ],
+      "actions": ["إضافة تشكيل جديد", "تعديل التشكيل", "تعيين مدير مسؤول", "إيقاف/تفعيل التشكيل"]
+    },
+    "complaint_types_management": {
+      "title": "إدارة أنواع الشكاوى المتاحة",
+      "description": "تحديد وتعديل التصنيفات المتاحة للشكاوى وزمن الاستجابة المستهدف (SLA).",
+      "types": [
+        {"id": "admin", "name": "إدارية", "description": "الشكاوى المتعلقة بالمعاملات والتأخير الإداري والترقيات", "sla_days": 5, "priority": "متوسطة", "badge": "bg-blue-100 text-blue-800"},
+        {"id": "injustice", "name": "ظلم", "description": "شكاوى التظلم الوظيفي والعقوبات غير المنصفة والنقل التعسفي", "sla_days": 3, "priority": "عالية", "badge": "bg-amber-100 text-amber-800"},
+        {"id": "corruption", "name": "فساد", "description": "بلاغات الفساد المالي والإداري وتجاوز الصلاحيات الرسمية", "sla_days": 2, "priority": "عاجلة جداً", "badge": "bg-red-100 text-red-800"},
+        {"id": "services", "name": "خدمات", "description": "شكاوى سوء الخدمات المقدمة للمواطنين في مرافق النقل", "sla_days": 7, "priority": "اعتيادية", "badge": "bg-emerald-100 text-emerald-800"},
+        {"id": "other", "name": "أخرى", "description": "المقترحات والشكاوى المتنوعة غير المندرجة تحت تصنيف محدد", "sla_days": 10, "priority": "منخفضة", "badge": "bg-purple-100 text-purple-800"}
+      ]
+    },
+    "users_and_permissions_management": {
+      "title": "إدارة المستخدمين والصلاحيات",
+      "description": "إضافة المستخدمين وتحديد الأدوار الثلاث الرئيسية (موظف، مدير تشكيل، مكتب الوزير).",
+      "roles_definition": [
+        {"role": "موظف", "permissions": ["استلام الشكاوى", "إضافة ملاحظات وإجراءات", "رفع المستندات والوثائق"]},
+        {"role": "مدير تشكيل", "permissions": ["إدارة شكاوى التشكيل", "تحويل الشكوى للموظفين المختصين", "الموافقة على الإغلاق أو الرفض", "إخراج التقارير الإحصائية"]},
+        {"role": "مكتب الوزير", "permissions": ["الاطلاع الشامل على كافة الشكاوى", "التدخل السريع والتحويل المباشر", "إصدار التوجيهات الوزارية", "تقييم أدوات التشكيلات"]}
+      ]
+    }
+  },
+  "image_urls": {
+    "official_bg": "https://images.unsplash.com/photo-1737314065383-2de637f24aff?crop=entropy&cs=srgb&fm=jpg&q=85",
+    "iraqi_flag_symbol": "https://images.unsplash.com/photo-1786500166993-9c3e4511acc2?crop=entropy&cs=srgb&fm=jpg&q=85",
+    "seal_placeholder": "https://images.unsplash.com/photo-1564811006208-ef2b49412934?crop=entropy&cs=srgb&fm=jpg&q=85"
+  },
+  "instructions_to_main_agent": [
+    "Inject Google Fonts Cairo / Tajawal link in index.html or top of index.css for optimal Arabic typography rendering.",
+    "Set 'dir=\"rtl\"' on document element or root wrapper div.",
+    "Ensure all Lucide icons are properly mirrored or aligned for RTL context (e.g. ChevronLeft for 'forward/next' in RTL, ChevronRight for 'back' in RTL).",
+    "All interactive elements MUST have explicit data-testid attributes (e.g. data-testid=\"add-formation-btn\", data-testid=\"user-role-select\").",
+    "Ensure all form controls (Select, Input, Modal Dialogs) use Shadcn UI primitives customized with Arabic text and explicit contrast.",
+    "Include responsive layout support: desktop sidebar with dark background (#0D2238) and clean mobile drawer.",
+    "Provide clear feedback with toast notifications (Sonner) for all Admin setup actions (Creation, Editing, Deletion, Role assignment).",
+    "Do NOT use pure #000000; use rich slate tints (#0F172A, #1E293B, #0D2238).",
+    "Use badges with explicit colors for complaint types and user roles as defined in the color_palette section."
+  ],
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": {
+    "no_generic_ui": "Avoid default light grey designs. Use official Iraqi Ministry of Transport dark navy headers, subtle gold borders, and dignified government badges.",
+    "testing_attributes": "All interactive buttons, modals, tabs, and form controls MUST include a kebab-case role-based data-testid attribute.",
+    "contrast_and_legibility": "Ensure minimum 4.5:1 WCAG AA contrast ratio for all Arabic text. Explicitly style hover states.",
+    "arabic_rtl": "Ensure correct alignment for form labels (text-right), inputs, icons, and tables."
+  }
+}
