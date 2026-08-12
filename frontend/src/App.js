@@ -15,6 +15,9 @@ import MyComplaints from "@/pages/MyComplaints";
 import ManagerLayout from "@/pages/ManagerLayout";
 import ManagerDashboard from "@/pages/ManagerDashboard";
 import ManagerPerformance from "@/pages/ManagerPerformance";
+import SectionHeads from "@/pages/SectionHeads";
+import SectionHeadLayout from "@/pages/SectionHeadLayout";
+import SectionHeadDashboard from "@/pages/SectionHeadDashboard";
 import MinisterLayout from "@/pages/MinisterLayout";
 import MinisterDashboard from "@/pages/MinisterDashboard";
 import MinisterReports from "@/pages/MinisterReports";
@@ -50,7 +53,14 @@ function AppRoutes() {
       {role === "formation_manager" && (
         <Route path="/" element={<ManagerLayout />}>
           <Route index element={<ManagerDashboard />} />
+          <Route path="section-heads" element={<SectionHeads />} />
           <Route path="performance" element={<ManagerPerformance />} />
+        </Route>
+      )}
+
+      {role === "section_head" && (
+        <Route path="/" element={<SectionHeadLayout />}>
+          <Route index element={<SectionHeadDashboard />} />
         </Route>
       )}
 

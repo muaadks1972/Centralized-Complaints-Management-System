@@ -11,7 +11,7 @@ import { toast } from "sonner";
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -21,7 +21,7 @@ export default function Login() {
     setError("");
     setLoading(true);
     try {
-      await login(email, password);
+      await login(username, password);
       toast.success("تم تسجيل الدخول بنجاح");
       navigate("/");
     } catch (err) {
@@ -72,7 +72,7 @@ export default function Login() {
           <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-8">
             <div className="mb-6">
               <h2 className="text-2xl font-bold text-slate-900">تسجيل الدخول</h2>
-              <p className="text-sm text-slate-500 mt-1">أدخل بيانات حساب مدير النظام للمتابعة</p>
+              <p className="text-sm text-slate-500 mt-1">أدخل اسم المستخدم وكلمة المرور للمتابعة</p>
             </div>
 
             {error && (
@@ -83,16 +83,16 @@ export default function Login() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="email">البريد الإلكتروني</Label>
+                <Label htmlFor="username">اسم المستخدم</Label>
                 <Input
-                  id="email"
-                  data-testid="login-email-input"
-                  type="email"
+                  id="username"
+                  data-testid="login-username-input"
+                  type="text"
                   dir="ltr"
                   className="text-left"
-                  placeholder="admin@motrans.gov.iq"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                   required
                 />
               </div>

@@ -29,6 +29,7 @@ export const ROLE_LABELS = {
   minister_office: "مكتب الوزير",
   employee: "موظف",
   citizen: "مواطن",
+  section_head: "مدير قسم",
 };
 
 export const ROLE_BADGES = {
@@ -37,6 +38,7 @@ export const ROLE_BADGES = {
   minister_office: "bg-amber-100 text-amber-900 border-amber-400",
   employee: "bg-sky-100 text-sky-800 border-sky-300",
   citizen: "bg-slate-100 text-slate-700 border-slate-300",
+  section_head: "bg-teal-100 text-teal-800 border-teal-300",
 };
 
 export const STATUS_LABELS = {

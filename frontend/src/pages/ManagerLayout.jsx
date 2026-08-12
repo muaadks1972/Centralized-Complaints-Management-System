@@ -1,10 +1,11 @@
 import { Outlet, NavLink } from "react-router-dom";
 import PortalTopbar from "@/components/PortalTopbar";
-import { Inbox, Gauge } from "lucide-react";
+import { Inbox, Gauge, UsersRound } from "lucide-react";
 
 export default function ManagerLayout() {
   const navItems = [
     { to: "/", label: "شكاوى التشكيل", icon: Inbox, testid: "nav-manager-complaints", end: true },
+    { to: "/section-heads", label: "أقسام التشكيل", icon: UsersRound, testid: "nav-manager-sections" },
     { to: "/performance", label: "أداء التشكيل", icon: Gauge, testid: "nav-manager-performance" },
   ];
   return (

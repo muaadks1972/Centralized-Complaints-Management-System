@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Loader2, Lock, FileText, Image as ImageIcon, Download, Building2, User, Calendar,
-  MessageSquareReply, History, CheckCircle2, Gavel,
+  MessageSquareReply, History, CheckCircle2, Gavel, Send,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -23,6 +23,12 @@ export default function ComplaintProcess({ id, role, onClose, onUpdated }) {
   const [note, setNote] = useState("");
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
+  const [heads, setHeads] = useState([]);
+  const [assignee, setAssignee] = useState("");
+
+  useEffect(() => {
+    if (role === "formation_manager") api.get("/section-heads").then((r) => setHeads(r.data)).catch(() => {});
+  }, [role]);
 
   const load = () => {
     setLoading(true);
@@ -70,6 +76,21 @@ export default function ComplaintProcess({ id, role, onClose, onUpdated }) {
 
   const closeComplaint = () => doProcess({ response: response.trim() || undefined, status: "closed", note: note.trim() || "تم إغلاق الشكوى" }, "تم إغلاق الشكوى");
   const referInvestigation = () => doProcess({ status: "under_investigation", note: note.trim() || "إحالة للتحقيق" }, "تمت الإحالة للتحقيق");
+
+  const doTransfer = async () => {
+    if (!assignee) { toast.error("اختر مدير القسم"); return; }
+    setSaving(true);
+    try {
+      const res = await api.put(`/complaints/${id}/transfer`, { assignee_id: assignee });
+      setC(res.data);
+      toast.success("تم تحويل الشكوى إلى القسم");
+      onUpdated && onUpdated();
+    } catch (err) {
+      toast.error(formatApiError(err.response?.data?.detail));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const isClosed = c && (c.status === "closed" || c.status === "rejected");
 
@@ -156,6 +177,20 @@ export default function ComplaintProcess({ id, role, onClose, onUpdated }) {
                   <Label>{role === "minister_office" ? "ملاحظة / توجيه" : "نص الرد أو الحل"}</Label>
                   <Textarea data-testid="process-response-input" value={response} onChange={(e) => setResponse(e.target.value)} rows={3} placeholder="اكتب الرد أو الحل المناسب للشكوى..." />
                 </div>
+                {role === "formation_manager" && (
+                  <div className="rounded-lg border border-sky-200 bg-sky-50/50 p-3 space-y-2" data-testid="transfer-section">
+                    <Label className="flex items-center gap-1.5"><Send className="w-3.5 h-3.5 text-sky-500" /> تحويل الشكوى إلى مدير قسم لحلها</Label>
+                    <div className="flex gap-2">
+                      <Select value={assignee} onValueChange={setAssignee}>
+                        <SelectTrigger data-testid="transfer-select" className="flex-1"><SelectValue placeholder={heads.length ? "اختر القسم" : "لا يوجد مدراء أقسام"} /></SelectTrigger>
+                        <SelectContent>{heads.map((h) => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}</SelectContent>
+                      </Select>
+                      <Button type="button" data-testid="transfer-btn" onClick={doTransfer} disabled={saving || !heads.length} variant="outline" className="border-sky-300 text-sky-700 hover:bg-sky-100">تحويل</Button>
+                    </div>
+                    {c.assigned_to_name && <p className="text-xs text-slate-500">محوّلة حالياً إلى: <span className="font-semibold text-slate-700">{c.assigned_to_name}</span></p>}
+                  </div>
+                )}
+
                 <div className="grid sm:grid-cols-2 gap-3 items-end">
                   <div className="space-y-1.5">
                     <Label>تحديث الحالة</Label>

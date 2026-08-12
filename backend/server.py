@@ -135,11 +135,12 @@ def serialize(doc: dict) -> dict:
 # ---------------------------------------------------------------------------
 # Models
 # ---------------------------------------------------------------------------
-ROLES = ["admin", "formation_manager", "minister_office", "employee", "citizen"]
+ROLES = ["admin", "formation_manager", "minister_office", "employee", "citizen", "section_head"]
 
 
 class LoginRequest(BaseModel):
-    email: str
+    username: Optional[str] = None
+    email: Optional[str] = None
     password: str
 
 
@@ -150,6 +151,7 @@ class UserCreate(BaseModel):
     role: str
     formation_id: Optional[str] = None
     phone: Optional[str] = None
+    username: Optional[str] = None
 
 
 class UserUpdate(BaseModel):
@@ -228,13 +230,16 @@ async def require_admin(user: dict = Depends(get_current_user)) -> dict:
 # ---------------------------------------------------------------------------
 @api_router.post("/auth/login")
 async def login(payload: LoginRequest):
-    email = payload.email.strip().lower()
-    user = await db.users.find_one({"email": email})
+    identifier = (payload.username or payload.email or "").strip().lower()
+    if not identifier:
+        raise HTTPException(status_code=400, detail="أدخل اسم المستخدم")
+    user = await db.users.find_one({"$or": [{"username": identifier}, {"email": identifier}]})
     if not user or not verify_password(payload.password, user["password_hash"]):
-        raise HTTPException(status_code=401, detail="البريد الإلكتروني أو كلمة المرور غير صحيحة")
+        raise HTTPException(status_code=401, detail="اسم المستخدم أو كلمة المرور غير صحيحة")
     if not user.get("active", True):
         raise HTTPException(status_code=403, detail="الحساب غير مفعّل")
-    token = create_access_token(str(user["_id"]), user["email"], user["role"])
+    ident = user.get("email") or user.get("username") or ""
+    token = create_access_token(str(user["_id"]), ident, user["role"])
     return {"token": token, "user": serialize(user)}
 
 
@@ -368,6 +373,11 @@ async def create_user(payload: UserCreate, user: dict = Depends(require_admin)):
         "active": True,
         "created_at": now_utc(),
     }
+    if payload.username:
+        uname = payload.username.strip().lower()
+        if await db.users.find_one({"username": uname}):
+            raise HTTPException(status_code=400, detail="اسم المستخدم مستخدم مسبقاً")
+        doc["username"] = uname
     res = await db.users.insert_one(doc)
     return await attach_user_formation(await db.users.find_one({"_id": res.inserted_id}))
 
@@ -560,6 +570,8 @@ async def list_complaints(user: dict = Depends(get_current_user)):
         query = {}
     elif role == "formation_manager":
         query = {"formation_id": user.get("formation_id"), "is_confidential": False}
+    elif role == "section_head":
+        query = {"assigned_to": str(user["_id"])}
     else:  # employee / citizen -> own submissions
         query = {"created_by": str(user["_id"])}
     docs = await db.complaints.find(query).sort("created_at", -1).to_list(1000)
@@ -575,6 +587,8 @@ async def get_complaint(complaint_id: str, user: dict = Depends(get_current_user
     if role == "employee" and doc.get("created_by") != str(user["_id"]):
         raise HTTPException(status_code=403, detail="غير مصرح")
     if role == "formation_manager" and (doc.get("is_confidential") or doc.get("formation_id") != user.get("formation_id")):
+        raise HTTPException(status_code=403, detail="غير مصرح")
+    if role == "section_head" and doc.get("assigned_to") != str(user["_id"]):
         raise HTTPException(status_code=403, detail="غير مصرح")
     return serialize(doc)
 
@@ -602,6 +616,10 @@ async def process_complaint(complaint_id: str, payload: ComplaintProcessReq, use
         allowed = MINISTER_STATUSES
     elif role == "formation_manager":
         if doc.get("is_confidential") or doc.get("formation_id") != user.get("formation_id"):
+            raise HTTPException(status_code=403, detail="غير مصرح بمعالجة هذه الشكوى")
+        allowed = MANAGER_STATUSES
+    elif role == "section_head":
+        if doc.get("assigned_to") != str(user["_id"]):
             raise HTTPException(status_code=403, detail="غير مصرح بمعالجة هذه الشكوى")
         allowed = MANAGER_STATUSES
     else:
@@ -773,6 +791,99 @@ async def formation_performance(user: dict = Depends(get_current_user)):
 
 
 # ---------------------------------------------------------------------------
+# Section heads + transfer (managed by formation_manager)
+# ---------------------------------------------------------------------------
+class SectionHeadCreate(BaseModel):
+    name: str
+    username: str
+    password: str
+    phone: Optional[str] = None
+
+
+class TransferReq(BaseModel):
+    assignee_id: str
+
+
+async def require_manager(user: dict = Depends(get_current_user)) -> dict:
+    if user.get("role") not in ("formation_manager", "admin"):
+        raise HTTPException(status_code=403, detail="هذه العملية متاحة لمدير التشكيل فقط")
+    return user
+
+
+@api_router.post("/section-heads")
+async def create_section_head(payload: SectionHeadCreate, user: dict = Depends(require_manager)):
+    fid = user.get("formation_id")
+    if user.get("role") == "formation_manager" and not fid:
+        raise HTTPException(status_code=400, detail="لا يوجد تشكيل مرتبط بحسابك")
+    uname = payload.username.strip().lower()
+    if await db.users.find_one({"username": uname}):
+        raise HTTPException(status_code=400, detail="اسم المستخدم مستخدم مسبقاً")
+    doc = {
+        "name": payload.name,
+        "username": uname,
+        "password_hash": hash_password(payload.password),
+        "role": "section_head",
+        "formation_id": fid,
+        "phone": payload.phone,
+        "active": True,
+        "created_at": now_utc(),
+    }
+    res = await db.users.insert_one(doc)
+    return await attach_user_formation(await db.users.find_one({"_id": res.inserted_id}))
+
+
+@api_router.get("/section-heads")
+async def list_section_heads(user: dict = Depends(require_manager)):
+    query = {"role": "section_head"}
+    if user.get("role") == "formation_manager":
+        query["formation_id"] = user.get("formation_id")
+    docs = await db.users.find(query).sort("created_at", -1).to_list(1000)
+    return [await attach_user_formation(d) for d in docs]
+
+
+@api_router.delete("/section-heads/{sid}")
+async def delete_section_head(sid: str, user: dict = Depends(require_manager)):
+    target = await db.users.find_one({"_id": ObjectId(sid)})
+    if not target or target.get("role") != "section_head":
+        raise HTTPException(status_code=404, detail="مدير القسم غير موجود")
+    if user.get("role") == "formation_manager" and target.get("formation_id") != user.get("formation_id"):
+        raise HTTPException(status_code=403, detail="غير مصرح")
+    await db.users.delete_one({"_id": ObjectId(sid)})
+    return {"success": True}
+
+
+@api_router.put("/complaints/{complaint_id}/transfer")
+async def transfer_complaint(complaint_id: str, payload: TransferReq, user: dict = Depends(require_manager)):
+    doc = await db.complaints.find_one({"_id": ObjectId(complaint_id)})
+    if not doc:
+        raise HTTPException(status_code=404, detail="الشكوى غير موجودة")
+    if user.get("role") == "formation_manager" and (doc.get("is_confidential") or doc.get("formation_id") != user.get("formation_id")):
+        raise HTTPException(status_code=403, detail="غير مصرح بتحويل هذه الشكوى")
+    if doc.get("status") in ("closed", "rejected"):
+        raise HTTPException(status_code=400, detail="الشكوى مغلقة ولا يمكن تحويلها")
+    assignee = await db.users.find_one({"_id": ObjectId(payload.assignee_id)})
+    if not assignee or assignee.get("role") != "section_head":
+        raise HTTPException(status_code=400, detail="مدير القسم غير موجود")
+    if user.get("role") == "formation_manager" and assignee.get("formation_id") != user.get("formation_id"):
+        raise HTTPException(status_code=400, detail="مدير القسم لا ينتمي لتشكيلك")
+    entry = {
+        "by": str(user["_id"]), "by_name": user["name"], "role": user.get("role"),
+        "status": "transferred", "note": f"تحويل الشكوى إلى القسم: {assignee['name']}",
+        "response": None, "at": now_utc().isoformat(),
+    }
+    await db.complaints.update_one(
+        {"_id": ObjectId(complaint_id)},
+        {"$set": {"assigned_to": str(assignee["_id"]), "assigned_to_name": assignee["name"],
+                  "status": "transferred", "updated_at": now_utc()},
+         "$push": {"actions": entry}},
+    )
+    updated = await db.complaints.find_one({"_id": ObjectId(complaint_id)})
+    await create_notification(str(assignee["_id"]), updated, "شكوى محوّلة إليك",
+                              f"تم تحويل الشكوى رقم {doc.get('complaint_number')} إليك لحلها.")
+    return serialize(updated)
+
+
+# ---------------------------------------------------------------------------
 # Notifications (Phase 5)
 # ---------------------------------------------------------------------------
 async def create_notification(user_id: str, complaint: dict, title: str, message: str):
@@ -823,15 +934,25 @@ async def startup():
         logger.info("Storage initialized")
     except Exception as e:
         logger.error("Storage init failed: %s", e)
-    await db.users.create_index("email", unique=True)
+    # Ensure email index is sparse-unique so users without email (section_head) don't collide on null
+    try:
+        existing_indexes = await db.users.index_information()
+        if "email_1" in existing_indexes and not existing_indexes["email_1"].get("sparse"):
+            await db.users.drop_index("email_1")
+    except Exception as e:
+        logger.warning("Could not inspect/drop email index: %s", e)
+    await db.users.create_index("email", unique=True, sparse=True)
+    await db.users.create_index("username", unique=True, sparse=True)
 
+    admin_username = os.environ.get("ADMIN_USERNAME", "admin").strip().lower()
     admin_email = os.environ["ADMIN_EMAIL"].strip().lower()
     admin_password = os.environ["ADMIN_PASSWORD"]
     admin_name = os.environ.get("ADMIN_NAME", "مدير النظام")
-    existing = await db.users.find_one({"email": admin_email})
+    existing = await db.users.find_one({"$or": [{"username": admin_username}, {"email": admin_email}]})
     if existing is None:
         await db.users.insert_one({
             "name": admin_name,
+            "username": admin_username,
             "email": admin_email,
             "password_hash": hash_password(admin_password),
             "role": "admin",
@@ -840,12 +961,15 @@ async def startup():
             "active": True,
             "created_at": now_utc(),
         })
-        logger.info("Seeded admin user %s", admin_email)
-    elif not verify_password(admin_password, existing["password_hash"]):
-        await db.users.update_one(
-            {"email": admin_email},
-            {"$set": {"password_hash": hash_password(admin_password)}},
-        )
+        logger.info("Seeded admin user %s", admin_username)
+    else:
+        updates = {}
+        if not existing.get("username"):
+            updates["username"] = admin_username
+        if not verify_password(admin_password, existing["password_hash"]):
+            updates["password_hash"] = hash_password(admin_password)
+        if updates:
+            await db.users.update_one({"_id": existing["_id"]}, {"$set": updates})
 
     if await db.complaint_types.count_documents({}) == 0:
         defaults = [

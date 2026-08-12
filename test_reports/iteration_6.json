@@ -1,0 +1,36 @@
+{
+  "summary": "Phase 6 testing (username login + section heads + transfer). Backend: 20/20 pytest passed after fixing a MongoDB index bug. Frontend: username login, section-heads create/duplicate-reject, section-head dashboard rendering all verified via Playwright.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_section_heads_phase6.py",
+    "/app/test_reports/pytest/phase6.xml"
+  ],
+  "action_items": [
+    "None - all requested features working. Fix applied by testing agent: users.email index changed to sparse unique so section_head users (no email) can be created without collisions."
+  ],
+  "critical_code_review_comments": [
+    "server.py: users.email had non-sparse unique index → creating a section_head (no email field) inserted email=null, first insert OK, second insert raised DuplicateKeyError (500). Fixed by dropping and recreating as sparse-unique.",
+    "server.py getting large (~1000 lines) — consider splitting routers (auth, complaints, section_heads, reports, notifications) into modules.",
+    "process_complaint: section_head role uses MANAGER_STATUSES (in_progress/closed/rejected) which is fine; consider disallowing 'in_progress' → 'closed' skip if desired, but not required.",
+    "list_complaints for section_head returns only assigned_to == user; good. transfer endpoint correctly blocks confidential complaints for formation_manager (verified)."
+  ],
+  "updated_files": [
+    "/app/backend/server.py (email index → sparse unique)",
+    "/app/backend/tests/test_section_heads_phase6.py (new)"
+  ],
+  "success_rate": {"backend": "100% (20/20)", "frontend": "100% (all key flows)"},
+  "test_credentials": "admin/admin123; mgr2@motrans.gov.iq/mgr12345; emp1@motrans.gov.iq/emp12345; section1/sec12345",
+  "seed_data_creation": "Tests create TEST_-prefixed section heads and complaints; cleanup fixture removes TEST section heads at end.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend index fix already applied and active. Run: pytest backend/tests/test_section_heads_phase6.py -o addopts=''. When running with xdist parallel, module-scoped fixtures still work but be aware complaint counts may vary across formations because prior TEST complaints accumulate.",
+  "rca of the issue": "RCA: users collection had a plain unique index on 'email'. Section heads are inserted without an 'email' key → stored as null. First such doc inserts fine; the second insert violates unique(email) because MongoDB treats missing field as null with a non-sparse index. Reproduction: create 2 section heads consecutively → second POST /api/section-heads returns 500 with pymongo.errors.DuplicateKeyError E11000 on {email: null}. Mitigation: drop non-sparse 'email_1' index at startup and recreate with sparse=True. Verified fix by re-running full pytest suite — all 20 tests pass."
+}
