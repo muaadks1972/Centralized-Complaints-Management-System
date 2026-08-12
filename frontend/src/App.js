@@ -16,6 +16,7 @@ import ManagerLayout from "@/pages/ManagerLayout";
 import ManagerDashboard from "@/pages/ManagerDashboard";
 import MinisterLayout from "@/pages/MinisterLayout";
 import MinisterDashboard from "@/pages/MinisterDashboard";
+import MinisterReports from "@/pages/MinisterReports";
 
 function Loader() {
   return (
@@ -53,6 +54,7 @@ function AppRoutes() {
       {role === "minister_office" && (
         <Route path="/" element={<MinisterLayout />}>
           <Route index element={<MinisterDashboard />} />
+          <Route path="reports" element={<MinisterReports />} />
         </Route>
       )}
 

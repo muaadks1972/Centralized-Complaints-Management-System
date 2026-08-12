@@ -1,0 +1,35 @@
+{
+  "summary": "Phase 4 (Minister Reports & Oversight) tested end-to-end. Backend 7/7 pytest passed (RBAC + aggregation math + total consistency). Frontend Playwright verified minister layout tabs, /reports page with 4 cards, chart-by-type, chart-by-status, chart-by-formation and 2 formation bars. Minister dashboard has سرية/قيد التحقيق/الكل tabs and lists confidential complaints. Employee cannot access minister reports nav. Numbers verified consistent: total=17, resolution_rate=29.4% (=5/17*100 rounded).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/reports/overview", "issue": "avg_resolution_hours returns 0 even though 5 complaints are closed. Likely closed_at not tracked or updated_at equals created_at for seeded closed complaints. Consider setting closed_at explicitly on status transition to closed."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_reports_phase4.py",
+    "/app/test_reports/pytest/phase4_results.xml"
+  ],
+  "action_items": [
+    "Optional: track closed_at (or use processed timestamp) so avg_resolution_hours reflects real elapsed time; currently reports 0 hours for all closed complaints."
+  ],
+  "critical_code_review_comments": [
+    "server.py /api/reports/overview correctly enforces role check (admin, minister_office) and returns 403 for employee/manager.",
+    "by_type and by_formation sorted desc; formation list capped at 8 (verified).",
+    "MinisterReports.jsx cleanly separates chart/card data-testids for testing; report-card labels are dynamic (Arabic) but stable.",
+    "Consider adding closed_at Datetime field on complaint model updated when status transitions to closed, to make avg_resolution_hours meaningful."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "Used credentials from /app/memory/test_credentials.md (admin, employee, manager, minister).",
+  "seed_data_creation": "No new seed data. Used existing 17 complaints from prior phases.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Phase 4 fully passing. New test file: /app/backend/tests/test_reports_phase4.py. Only observation: avg_resolution_hours always 0 because closed_at is not tracked; if main agent adds closed_at, update aggregation to use it instead of updated_at.",
+  "rca of the issue": "avg_resolution_hours=0: aggregation in server.py:641 computes (updated_at - created_at) for closed complaints. Seeded closed complaints likely have updated_at ≈ created_at (same second) so all deltas are 0 -> avg=0. Fix: (a) add closed_at datetime set on status->closed, and average over closed_at-created_at; (b) or ensure updated_at moves forward on process. Not blocking Phase 4 acceptance."
+}

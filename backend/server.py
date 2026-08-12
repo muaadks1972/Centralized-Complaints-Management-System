@@ -636,6 +636,59 @@ async def process_complaint(complaint_id: str, payload: ComplaintProcessReq, use
 
 
 # ---------------------------------------------------------------------------
+# Reports (Phase 4)
+# ---------------------------------------------------------------------------
+@api_router.get("/reports/overview")
+async def reports_overview(user: dict = Depends(get_current_user)):
+    if user.get("role") not in ("admin", "minister_office"):
+        raise HTTPException(status_code=403, detail="التقارير متاحة لمكتب الوزير ومدير النظام فقط")
+
+    complaints = await db.complaints.find().to_list(5000)
+    total = len(complaints)
+    closed_statuses = {"closed", "rejected"}
+
+    by_status: dict = {}
+    by_type: dict = {}
+    by_formation: dict = {}
+    confidential = 0
+    resolution_seconds: list = []
+
+    for c in complaints:
+        st = c.get("status", "new")
+        by_status[st] = by_status.get(st, 0) + 1
+        tn = c.get("type_name", "غير محدد")
+        by_type[tn] = by_type.get(tn, 0) + 1
+        fn = c.get("formation_name", "غير محدد")
+        by_formation[fn] = by_formation.get(fn, 0) + 1
+        if c.get("is_confidential"):
+            confidential += 1
+        if st in closed_statuses and c.get("updated_at") and c.get("created_at"):
+            try:
+                delta = (c["updated_at"] - c["created_at"]).total_seconds()
+                if delta >= 0:
+                    resolution_seconds.append(delta)
+            except Exception:
+                pass
+
+    closed_count = sum(by_status.get(s, 0) for s in closed_statuses)
+    resolution_rate = round((closed_count / total) * 100, 1) if total else 0
+    avg_hours = round((sum(resolution_seconds) / len(resolution_seconds)) / 3600, 1) if resolution_seconds else 0
+
+    return {
+        "total": total,
+        "confidential": confidential,
+        "closed_count": closed_count,
+        "open_count": total - closed_count,
+        "resolution_rate": resolution_rate,
+        "avg_resolution_hours": avg_hours,
+        "by_status": [{"key": k, "count": v} for k, v in by_status.items()],
+        "by_type": sorted([{"name": k, "count": v} for k, v in by_type.items()], key=lambda x: -x["count"]),
+        "by_formation": sorted([{"name": k, "count": v} for k, v in by_formation.items()], key=lambda x: -x["count"])[:8],
+        "generated_at": now_utc().isoformat(),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Startup: seed admin + default complaint types
 # ---------------------------------------------------------------------------
 @app.on_event("startup")
