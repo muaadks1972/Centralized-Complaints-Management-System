@@ -39,4 +39,28 @@ export const ROLE_BADGES = {
   citizen: "bg-slate-100 text-slate-700 border-slate-300",
 };
 
+export const STATUS_LABELS = {
+  new: "جديدة",
+  in_progress: "قيد المعالجة",
+  transferred: "محوّلة",
+  closed: "مغلقة",
+  rejected: "مرفوضة",
+};
+
+export const STATUS_BADGES = {
+  new: "bg-blue-100 text-blue-800 border-blue-200",
+  in_progress: "bg-amber-100 text-amber-800 border-amber-200",
+  transferred: "bg-purple-100 text-purple-800 border-purple-200",
+  closed: "bg-emerald-100 text-emerald-800 border-emerald-200",
+  rejected: "bg-red-100 text-red-800 border-red-200",
+};
+
+export const TYPE_BADGES = {
+  "إدارية": "bg-blue-100 text-blue-800 border-blue-200",
+  "ظلم": "bg-amber-100 text-amber-800 border-amber-200",
+  "فساد": "bg-red-100 text-red-800 border-red-200",
+  "خدمات": "bg-emerald-100 text-emerald-800 border-emerald-200",
+  "أخرى": "bg-purple-100 text-purple-800 border-purple-200",
+};
+
 export default api;

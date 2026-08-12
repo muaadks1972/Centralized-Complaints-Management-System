@@ -5,7 +5,8 @@ import os
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-from fastapi import FastAPI, APIRouter, HTTPException, Request, Depends
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Depends, UploadFile, File, Header, Query
+from fastapi.responses import Response
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, EmailStr, ConfigDict, BeforeValidator
@@ -15,6 +16,8 @@ from bson import ObjectId
 import bcrypt
 import jwt
 import logging
+import requests
+import uuid
 
 # ---------------------------------------------------------------------------
 # Database
@@ -31,6 +34,59 @@ api_router = APIRouter(prefix="/api")
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Object storage
+# ---------------------------------------------------------------------------
+STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
+STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
+EMERGENT_KEY = os.environ.get("EMERGENT_LLM_KEY")
+APP_NAME = "complaints-hub"
+storage_key = None
+
+MIME_TYPES = {
+    "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
+    "gif": "image/gif", "webp": "image/webp", "pdf": "application/pdf",
+}
+ALLOWED_EXT = set(MIME_TYPES.keys())
+
+
+def init_storage(force: bool = False):
+    global storage_key
+    if storage_key and not force:
+        return storage_key
+    resp = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_KEY}, timeout=30)
+    resp.raise_for_status()
+    storage_key = resp.json()["storage_key"]
+    return storage_key
+
+
+def put_object(path: str, data: bytes, content_type: str) -> dict:
+    key = init_storage()
+    resp = requests.put(
+        f"{STORAGE_URL}/objects/{path}",
+        headers={"X-Storage-Key": key, "Content-Type": content_type},
+        data=data, timeout=120,
+    )
+    if resp.status_code == 404:
+        key = init_storage(force=True)
+        resp = requests.put(
+            f"{STORAGE_URL}/objects/{path}",
+            headers={"X-Storage-Key": key, "Content-Type": content_type},
+            data=data, timeout=120,
+        )
+    resp.raise_for_status()
+    return resp.json()
+
+
+def get_object(path: str):
+    key = init_storage()
+    resp = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60)
+    if resp.status_code == 404:
+        key = init_storage(force=True)
+        resp = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60)
+    resp.raise_for_status()
+    return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -368,10 +424,171 @@ async def admin_stats(user: dict = Depends(require_admin)):
 
 
 # ---------------------------------------------------------------------------
+# Complaints (Phase 2)
+# ---------------------------------------------------------------------------
+class AttachmentRef(BaseModel):
+    file_id: str
+    filename: str
+    path: str
+    content_type: str
+
+
+class ComplaintCreate(BaseModel):
+    formation_id: str
+    type_id: str
+    details: str
+    is_confidential: bool = False
+    attachments: List[AttachmentRef] = []
+
+
+async def next_complaint_number() -> str:
+    year = datetime.now(timezone.utc).year
+    doc = await db.counters.find_one_and_update(
+        {"_id": f"complaint_{year}"},
+        {"$inc": {"seq": 1}},
+        upsert=True,
+        return_document=True,
+    )
+    seq = doc["seq"] if doc else 1
+    return f"CMP-{year}-{seq:04d}"
+
+
+def require_employee(user: dict = Depends(get_current_user)) -> dict:
+    if user.get("role") not in ("employee", "admin"):
+        raise HTTPException(status_code=403, detail="تقديم الشكاوى متاح للموظفين فقط")
+    return user
+
+
+@api_router.post("/complaints/upload")
+async def upload_attachment(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    ext = (file.filename.rsplit(".", 1)[-1] if "." in file.filename else "").lower()
+    if ext not in ALLOWED_EXT:
+        raise HTTPException(status_code=400, detail="نوع الملف غير مدعوم. المسموح: صور أو PDF")
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="حجم الملف يتجاوز 10 ميغابايت")
+    content_type = MIME_TYPES.get(ext, file.content_type or "application/octet-stream")
+    file_id = str(uuid.uuid4())
+    path = f"{APP_NAME}/uploads/{str(user['_id'])}/{file_id}.{ext}"
+    try:
+        result = put_object(path, data, content_type)
+    except Exception as e:
+        logger.error("Upload failed: %s", e)
+        raise HTTPException(status_code=502, detail="تعذر رفع الملف، حاول مرة أخرى")
+    await db.files.insert_one({
+        "file_id": file_id,
+        "storage_path": result["path"],
+        "original_filename": file.filename,
+        "content_type": content_type,
+        "size": result.get("size", len(data)),
+        "uploaded_by": str(user["_id"]),
+        "is_deleted": False,
+        "created_at": now_utc().isoformat(),
+    })
+    return {"file_id": file_id, "filename": file.filename, "path": result["path"], "content_type": content_type}
+
+
+@api_router.get("/files/{path:path}")
+async def download_file(path: str, authorization: str = Header(None), auth: str = Query(None)):
+    token = None
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization[7:]
+    elif auth:
+        token = auth
+    if not token:
+        raise HTTPException(status_code=401, detail="غير مصرح")
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="رمز غير صالح")
+    record = await db.files.find_one({"storage_path": path, "is_deleted": False})
+    if not record:
+        raise HTTPException(status_code=404, detail="الملف غير موجود")
+
+    uid, role = payload.get("sub"), payload.get("role")
+    if role not in ("admin", "minister_office") and record.get("uploaded_by") != uid:
+        # allow formation managers to view non-confidential attachments of their formation
+        allowed = False
+        me = await db.users.find_one({"_id": ObjectId(uid)}) if uid else None
+        if me and me.get("role") == "formation_manager":
+            comp = await db.complaints.find_one({"attachments.path": path})
+            if comp and not comp.get("is_confidential") and comp.get("formation_id") == me.get("formation_id"):
+                allowed = True
+        if not allowed:
+            raise HTTPException(status_code=403, detail="غير مصرح بالوصول لهذا الملف")
+
+    data, ctype = get_object(path)
+    return Response(content=data, media_type=record.get("content_type", ctype))
+
+
+@api_router.post("/complaints")
+async def create_complaint(payload: ComplaintCreate, user: dict = Depends(require_employee)):
+    formation = await db.formations.find_one({"_id": ObjectId(payload.formation_id)})
+    if not formation:
+        raise HTTPException(status_code=400, detail="التشكيل غير موجود")
+    ctype = await db.complaint_types.find_one({"_id": ObjectId(payload.type_id)})
+    if not ctype:
+        raise HTTPException(status_code=400, detail="نوع الشكوى غير موجود")
+    if not payload.details.strip():
+        raise HTTPException(status_code=400, detail="تفاصيل الشكوى مطلوبة")
+    number = await next_complaint_number()
+    doc = {
+        "complaint_number": number,
+        "formation_id": payload.formation_id,
+        "formation_name": formation["name"],
+        "type_id": payload.type_id,
+        "type_name": ctype["name"],
+        "details": payload.details.strip(),
+        "is_confidential": payload.is_confidential,
+        "destination": "minister_office" if payload.is_confidential else "formation",
+        "status": "new",
+        "attachments": [a.model_dump() for a in payload.attachments],
+        "created_by": str(user["_id"]),
+        "created_by_name": user["name"],
+        "created_at": now_utc(),
+    }
+    res = await db.complaints.insert_one(doc)
+    return serialize(await db.complaints.find_one({"_id": res.inserted_id}))
+
+
+@api_router.get("/complaints")
+async def list_complaints(user: dict = Depends(get_current_user)):
+    role = user.get("role")
+    if role == "admin":
+        query = {}
+    elif role == "minister_office":
+        query = {}
+    elif role == "formation_manager":
+        query = {"formation_id": user.get("formation_id"), "is_confidential": False}
+    else:  # employee / citizen -> own submissions
+        query = {"created_by": str(user["_id"])}
+    docs = await db.complaints.find(query).sort("created_at", -1).to_list(1000)
+    return [serialize(d) for d in docs]
+
+
+@api_router.get("/complaints/{complaint_id}")
+async def get_complaint(complaint_id: str, user: dict = Depends(get_current_user)):
+    doc = await db.complaints.find_one({"_id": ObjectId(complaint_id)})
+    if not doc:
+        raise HTTPException(status_code=404, detail="الشكوى غير موجودة")
+    role = user.get("role")
+    if role == "employee" and doc.get("created_by") != str(user["_id"]):
+        raise HTTPException(status_code=403, detail="غير مصرح")
+    if role == "formation_manager" and (doc.get("is_confidential") or doc.get("formation_id") != user.get("formation_id")):
+        raise HTTPException(status_code=403, detail="غير مصرح")
+    return serialize(doc)
+
+
+# ---------------------------------------------------------------------------
 # Startup: seed admin + default complaint types
 # ---------------------------------------------------------------------------
 @app.on_event("startup")
 async def startup():
+    try:
+        init_storage()
+        logger.info("Storage initialized")
+    except Exception as e:
+        logger.error("Storage init failed: %s", e)
     await db.users.create_index("email", unique=True)
 
     admin_email = os.environ["ADMIN_EMAIL"].strip().lower()

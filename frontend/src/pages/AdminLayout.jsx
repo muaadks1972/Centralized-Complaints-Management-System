@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { ROLE_LABELS } from "@/lib/api";
-import { LayoutDashboard, Building2, ListChecks, Users as UsersIcon, ShieldCheck, LogOut } from "lucide-react";
+import { LayoutDashboard, Building2, ListChecks, Users as UsersIcon, ShieldCheck, LogOut, Inbox } from "lucide-react";
 import { toast } from "sonner";
 
 const navItems = [
@@ -9,6 +9,7 @@ const navItems = [
   { to: "/formations", label: "إدارة التشكيلات", icon: Building2, testid: "nav-formations" },
   { to: "/complaint-types", label: "أنواع الشكاوى", icon: ListChecks, testid: "nav-complaint-types" },
   { to: "/users", label: "المستخدمون والصلاحيات", icon: UsersIcon, testid: "nav-users" },
+  { to: "/complaints", label: "الشكاوى الواردة", icon: Inbox, testid: "nav-complaints" },
 ];
 
 export default function AdminLayout() {

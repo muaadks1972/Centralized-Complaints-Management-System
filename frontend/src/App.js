@@ -8,17 +8,49 @@ import Dashboard from "@/pages/Dashboard";
 import Formations from "@/pages/Formations";
 import ComplaintTypes from "@/pages/ComplaintTypes";
 import Users from "@/pages/Users";
+import AdminComplaints from "@/pages/AdminComplaints";
+import EmployeeLayout from "@/pages/EmployeeLayout";
+import SubmitComplaint from "@/pages/SubmitComplaint";
+import MyComplaints from "@/pages/MyComplaints";
 
-function ProtectedRoute({ children }) {
+function Loader() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-100 text-slate-500">
+      جاري التحميل...
+    </div>
+  );
+}
+
+function AppRoutes() {
   const { user, loading } = useAuth();
-  if (loading || user === null)
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-100 text-slate-500">
-        جاري التحميل...
-      </div>
-    );
-  if (!user) return <Navigate to="/login" replace />;
-  return children;
+  if (loading || user === null) return <Loader />;
+  const isAdmin = user && user.role === "admin";
+
+  return (
+    <Routes>
+      <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+
+      {user && isAdmin && (
+        <Route path="/" element={<AdminLayout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="formations" element={<Formations />} />
+          <Route path="complaint-types" element={<ComplaintTypes />} />
+          <Route path="users" element={<Users />} />
+          <Route path="complaints" element={<AdminComplaints />} />
+        </Route>
+      )}
+
+      {user && !isAdmin && (
+        <Route path="/" element={<EmployeeLayout />}>
+          <Route index element={<SubmitComplaint />} />
+          <Route path="my-complaints" element={<MyComplaints />} />
+        </Route>
+      )}
+
+      {!user && <Route path="*" element={<Navigate to="/login" replace />} />}
+      {user && <Route path="*" element={<Navigate to="/" replace />} />}
+    </Routes>
+  );
 }
 
 function App() {
@@ -27,23 +59,7 @@ function App() {
       <AuthProvider>
         <Toaster position="top-left" richColors />
         <BrowserRouter>
-          <Routes>
-            <Route path="/login" element={<Login />} />
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <AdminLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={<Dashboard />} />
-              <Route path="formations" element={<Formations />} />
-              <Route path="complaint-types" element={<ComplaintTypes />} />
-              <Route path="users" element={<Users />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <AppRoutes />
         </BrowserRouter>
       </AuthProvider>
     </div>

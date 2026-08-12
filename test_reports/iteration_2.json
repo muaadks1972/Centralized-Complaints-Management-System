@@ -1,0 +1,35 @@
+{
+  "summary": "Phase 2 (Employee complaint submission) tested end-to-end. Backend: 15/15 pytest cases pass covering upload validation, complaint creation (normal→formation, confidential→minister_office), attachments E2E, RBAC listing (employee sees only own, admin sees all), detail RBAC (employee 403 on others), and file download with Bearer + ?auth= query token. Frontend: Employee login correctly routes to /submit (SubmitComplaint), admin login goes to admin dashboard. Empty submit shows Arabic validation toast. Formation/type dropdowns populate; details textarea works; confidential switch toggles; submit produced CMP-2026-0006 with success screen showing the number. MyComplaints lists only own complaints; detail modal opens. AdminComplaints lists all 6, filter tabs (all=6/normal=3/confidential=3) work; row click opens detail modal.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ComplaintDetail Dialog", "issues": ["Radix Dialog console warning: Missing `Description` or `aria-describedby={undefined}` for DialogContent - accessibility only, non-blocking. Add <DialogDescription> or aria-describedby."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_complaints_phase2.py",
+    "/app/test_reports/pytest/phase2_results.xml"
+  ],
+  "action_items": [
+    "(Optional) Add DialogDescription to ComplaintDetail.jsx to remove Radix a11y warning."
+  ],
+  "critical_code_review_comments": [
+    "server.py is ~635 lines and growing; consider splitting into routers/auth.py, routers/complaints.py, routers/admin.py, services/storage.py before Phase 3.",
+    "require_employee allows admin to create complaints - fine for testing but note admin-created complaints appear in employee-scoped queries only when created_by matches; admin will see them in admin listing which is correct.",
+    "GET /api/files/{path:path} decodes JWT but does not verify the requesting user has access to that specific file (any authenticated user with a valid token can download any file if they know the path). For Phase 3, consider verifying the token's user is the uploader OR belongs to a role that can view the parent complaint.",
+    "next_complaint_number counter uses year but doesn't reset on Jan 1 automatically (fine — new _id per year is created).",
+    "openAttachment in ComplaintDetail relies on axios default Authorization header (from api client). Confirmed working; blob URL is not revoked (minor memory leak on many opens)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_complaints_phase2.py (new)"
+  ],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "100% of tested flows"},
+  "test_credentials": "Admin: emadalsadi97@gmail.com / Admin@2026 ; Employee: emp1@motrans.gov.iq / emp12345",
+  "seed_data_creation": "Created several test complaints via API and UI (CMP-2026-0001..0006). Left in DB for regression by next agent.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Phase 1 + Phase 2 backend suites are in /app/backend/tests/. Run: pytest /app/backend/tests -v. Phase 3 will likely add formation_manager & minister_office dashboards - listing endpoint already scopes for those roles (formation_manager: own formation + non-confidential; minister_office: all). Consider adding tests for those roles when created.",
+  "rca of the issue": "No blocking issues found."
+}
